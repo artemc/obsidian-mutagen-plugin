@@ -3,7 +3,7 @@ import { App, FileSystemAdapter, Menu, Modal, Notice, Plugin, TAbstractFile } fr
 import type { ChildProcess } from "child_process";
 import { join } from "path";
 import { Logger } from "./logger";
-import { MutagenCli, SyncSession, daemonDown, needsPrompt, runInTerminal } from "./mutagen";
+import { MutagenCli, SyncSession, daemonDown, needsPrompt, runInTerminal, runShell } from "./mutagen";
 import { DEFAULT_SETTINGS, normalizeYamlIndent, MutagenSettings, MutagenSettingTab } from "./settings";
 import { ProjectState, STATE_LABEL, sessionSummary, stateFromSessions } from "./state";
 
@@ -230,10 +230,28 @@ export default class MutagenSyncPlugin extends Plugin {
 				item.setTitle("Start daemon in terminal").setIcon("terminal").onClick(() => this.inTerminal(["daemon", "start"]))
 			);
 		}
+		this.addCustomCommand(menu);
 		menu.addSeparator();
 		menu.addItem((item) => item.setTitle("Plugin settings…").setIcon("settings").onClick(() => this.openSettings()));
 
 		menu.showAtMouseEvent(evt);
+	}
+
+	// The user's own command from settings, shown in both menus; empty hides it.
+	private addCustomCommand(menu: Menu) {
+		const command = this.settings.customCommand.trim();
+		if (!command) return;
+		menu.addSeparator();
+		menu.addItem((item) => item.setTitle(`Run: ${command}`).setIcon("square-terminal").onClick(() => this.runCustomCommand(command)));
+	}
+
+	private async runCustomCommand(command: string) {
+		const notice = new Notice(`Running ${command}…`, 0);
+		const base = (this.app.vault.adapter as FileSystemAdapter).getBasePath();
+		const res = await runShell(command, base, this.logger);
+		notice.hide();
+		const output = [res.stdout.trim(), res.stderr.trim()].filter(Boolean).join("\n");
+		new Notice(`${command}: ${res.ok ? "done" : "failed"}${output ? "\n" + output : ""}`, res.ok ? 5_000 : 15_000);
 	}
 
 	// Right click: pause or resume right away. Start and Create stay in the menu on purpose.
@@ -258,6 +276,7 @@ export default class MutagenSyncPlugin extends Plugin {
 		menu.addItem((item) =>
 			item.setTitle(`Create ${this.settings.configFile}`).setIcon("file-plus").onClick(() => this.createConfig())
 		);
+		this.addCustomCommand(menu);
 		menu.addSeparator();
 		menu.addItem((item) => item.setTitle("Plugin settings…").setIcon("settings").onClick(() => this.openSettings()));
 		menu.showAtMouseEvent(evt);

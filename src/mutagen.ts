@@ -1,5 +1,5 @@
 // Wrapper around the mutagen CLI: one-off commands and a long-lived `sync monitor`.
-import { ChildProcess, execFile, execFileSync, spawn } from "child_process";
+import { ChildProcess, exec, execFile, execFileSync, spawn } from "child_process";
 import { homedir } from "os";
 import { delimiter, join } from "path";
 import type { Logger } from "./logger";
@@ -145,6 +145,19 @@ export function daemonDown(stderr: string): boolean {
 // Words in mutagen's error when SSH wanted a password or passphrase and there was no terminal to ask.
 export function needsPrompt(stderr: string): boolean {
 	return /unable to (invoke )?prompt|password|passphrase/i.test(stderr);
+}
+
+// Runs a user command through the system shell (sh, cmd on Windows) with the extended PATH.
+export function runShell(command: string, cwd: string, logger: Logger, timeoutMs = 120_000): Promise<CliResult> {
+	return new Promise((resolve) => {
+		const child = exec(command, { cwd, env: cliEnv(), timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => {
+			logger.log("shell", command, "cwd", cwd, "->", error ? `error: ${error.message}` : "ok",
+				"stdout:", JSON.stringify(String(stdout).slice(0, 2000)), "stderr:", JSON.stringify(String(stderr).slice(0, 1000)));
+			resolve({ ok: !error, stdout: String(stdout), stderr: String(stderr) || (error ? error.message : "") });
+		});
+		// Nothing can answer a prompt here, so fail at once instead of waiting for the timeout.
+		child.stdin?.end();
+	});
 }
 
 function shQuote(s: string): string {

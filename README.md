@@ -19,6 +19,8 @@ When you close the vault while it is syncing, the plugin can ask whether to paus
 
 **The Mutagen daemon.** The plugin never starts the daemon itself: a daemon started from Obsidian outlives it, and the OS then shows Obsidian as running in the background. Run `mutagen daemon register` once so the daemon starts at login, or use *Start daemon in terminal* / *Start in terminal* from the menu.
 
+**Custom command.** The menu also has *Run: <command>* for a shell command of your own, run in the vault root with its output shown in a notice. The default is `git fetch && git reset origin/main`; change it, or clear it to hide the item, in the *Custom command* setting.
+
 For troubleshooting, enable *Debug log* in settings (off by default): mutagen calls and state changes go to `debug.log` in the plugin folder and the developer console.
 
 ## Install via BRAT

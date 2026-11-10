@@ -10,6 +10,7 @@ export interface MutagenSettings {
 	debugLog: boolean;
 	onClose: CloseAction;
 	terminalCommand: string;
+	customCommand: string;
 }
 
 export type CloseAction = "ask" | "pause" | "nothing";
@@ -23,6 +24,7 @@ export const DEFAULT_SETTINGS: MutagenSettings = {
 	debugLog: false,
 	onClose: "ask",
 	terminalCommand: "",
+	customCommand: "git fetch && git reset origin/main",
 	configTemplate: [
 		"sync:",
 		"  defaults:",
@@ -147,6 +149,23 @@ export class MutagenSettingTab extends PluginSettingTab {
 				t.setPlaceholder("default").setValue(this.plugin.settings.terminalCommand).onChange(async (v) => {
 					this.plugin.settings.terminalCommand = v;
 					await this.plugin.saveData(this.plugin.settings);
+				})
+			);
+
+		new Setting(containerEl)
+			.setName("Custom command")
+			.setDesc("Shell command run in the vault root from the menu. The output is shown in a notice. Empty hides the menu item.")
+			.addText((t) =>
+				t.setValue(this.plugin.settings.customCommand).onChange(async (v) => {
+					this.plugin.settings.customCommand = v;
+					await this.plugin.saveData(this.plugin.settings);
+				})
+			)
+			.addExtraButton((b) =>
+				b.setIcon("rotate-ccw").setTooltip("Restore default command").onClick(async () => {
+					this.plugin.settings.customCommand = DEFAULT_SETTINGS.customCommand;
+					await this.plugin.saveData(this.plugin.settings);
+					this.display();
 				})
 			);
 

@@ -1,10 +1,10 @@
 // Integration test: plugin code + Obsidian stub + real mutagen.
 // Run: npm run test:integration (needs mutagen in PATH).
 import { execFileSync } from "child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { FileSystemAdapter, Menu, Modal } from "obsidian";
+import { FileSystemAdapter, Menu, Modal, Notice } from "obsidian";
 import MutagenSyncPlugin from "../src/main";
 
 // Fake browser window: the plugin listens for beforeunload and closes the window itself.
@@ -55,7 +55,7 @@ async function main() {
 	check("dot state without config", p.statusItems[0].dataset.state, "noconfig");
 
 	let menu = await clickMenu(p);
-	check("menu without config", titles(menu), "No mutagen config - click to create | Create mutagen.yml | Plugin settings…");
+	check("menu without config", titles(menu), "No mutagen config - click to create | Create mutagen.yml | Run: git fetch && git reset origin/main | Plugin settings…");
 	await menu.items.find((i) => i.title === "Create mutagen.yml")!.click!();
 	check("after Create", p.state, "stopped");
 	p.domHandlers.contextmenu({ preventDefault() {} });
@@ -63,7 +63,7 @@ async function main() {
 	check("right click when stopped: nothing", p.state, "stopped");
 
 	menu = await clickMenu(p);
-	check("menu when stopped", titles(menu), "Project not started | Details… | Start | Start in terminal | Plugin settings…");
+	check("menu when stopped", titles(menu), "Project not started | Details… | Start | Start in terminal | Run: git fetch && git reset origin/main | Plugin settings…");
 	const start = menu.items.find((i) => i.title === "Start")!;
 	await start.click!();
 	check("after Start", await waitState(p, "running"), "running");
@@ -75,12 +75,12 @@ async function main() {
 	check("still paused after more monitor updates", p.state, "paused");
 
 	menu = await clickMenu(p);
-	check("menu when paused", titles(menu), "Sync paused | vault: paused | Details… | Resume | Plugin settings…");
+	check("menu when paused", titles(menu), "Sync paused | vault: paused | Details… | Resume | Run: git fetch && git reset origin/main | Plugin settings…");
 	const resume = menu.items.find((i) => i.title === "Resume")!;
 	await resume.click!();
 	check("after Resume", await waitState(p, "running"), "running");
 	menu = await clickMenu(p);
-	check("menu when running", titles(menu), "Sync running | vault: watching | Details… | Pause | Plugin settings…");
+	check("menu when running", titles(menu), "Sync running | vault: watching | Details… | Pause | Run: git fetch && git reset origin/main | Plugin settings…");
 
 	// Right click toggles pause / resume only.
 	const rightClick = () => p.domHandlers.contextmenu({ preventDefault() {} });
@@ -125,6 +125,20 @@ async function main() {
 	evt = closeEvent();
 	check("close, pause silently: not blocked", evt.prevented, false);
 	check("close, pause silently: paused", await waitState(p, "paused"), "paused");
+
+	// Custom command: runs through the shell in the vault root, output goes to a notice.
+	p.settings.customCommand = "echo one > custom.txt && echo two";
+	menu = await clickMenu(p);
+	await menu.items.find((i) => i.title === "Run: echo one > custom.txt && echo two")!.click!();
+	check("custom command ran in vault root", readFileSync(join(vault, "custom.txt"), "utf8"), "one\n");
+	check("custom command output in notice", Notice.all[Notice.all.length - 1], "echo one > custom.txt && echo two: done\ntwo");
+	p.settings.customCommand = "exit 3";
+	menu = await clickMenu(p);
+	await menu.items.find((i) => i.title === "Run: exit 3")!.click!();
+	check("custom command failure in notice", Notice.all[Notice.all.length - 1].startsWith("exit 3: failed"), true);
+	p.settings.customCommand = "  ";
+	menu = await clickMenu(p);
+	check("empty custom command hidden", titles(menu).includes("Run:"), false);
 
 	p.onunload();
 	check("monitor stopped", p.monitor, null);
