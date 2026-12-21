@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS: MutagenSettings = {
 	configFile: "mutagen.yml",
 	useMonitor: true,
 	debugLog: false,
-	onClose: "ask",
+	onClose: "pause",
 	terminalCommand: "",
 	customCommand: "git fetch && git reset origin/main",
 	configTemplate: [
@@ -131,10 +131,10 @@ export class MutagenSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("When closing the vault while syncing")
-			.setDesc("Ask whether to pause the Mutagen project, pause it without asking, or leave it running.")
+			.setDesc("Pause the Mutagen project without asking (default), ask every time, or leave it running.")
 			.addDropdown((d) =>
 				d
-					.addOptions({ ask: "Ask", pause: "Pause without asking", nothing: "Keep syncing" })
+					.addOptions({ pause: "Pause without asking", ask: "Ask", nothing: "Keep syncing" })
 					.setValue(this.plugin.settings.onClose)
 					.onChange(async (v) => {
 						this.plugin.settings.onClose = v as CloseAction;

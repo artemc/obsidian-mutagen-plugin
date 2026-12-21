@@ -96,6 +96,7 @@ async function main() {
 		return evt;
 	};
 
+	check("close: default is pause without asking", p.settings.onClose, "pause");
 	p.settings.onClose = "nothing";
 	check("close, keep syncing: not blocked", closeEvent().prevented, false);
 	check("close, keep syncing: state", p.state, "running");
