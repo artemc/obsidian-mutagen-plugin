@@ -24,11 +24,11 @@ export const DEFAULT_SETTINGS: MutagenSettings = {
 	debugLog: false,
 	onClose: "pause",
 	terminalCommand: "",
-	customCommand: "git fetch && git reset origin/main",
+	customCommand: "",
 	configTemplate: [
 		"sync:",
 		"  defaults:",
-		"    mode: \"two-way-resolved\"",
+		"    mode: \"two-way-safe\"",
 		"    ignore:",
 		"      vcs: true",
 		"      paths:",
@@ -154,15 +154,15 @@ export class MutagenSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("Custom command")
-			.setDesc("Shell command run in the vault root from the menu. The output is shown in a notice. Empty hides the menu item.")
+			.setDesc("Shell command run in the vault root from the menu. The output is shown in a notice. Empty (default) hides the menu item.")
 			.addText((t) =>
-				t.setValue(this.plugin.settings.customCommand).onChange(async (v) => {
+				t.setPlaceholder("e.g. git pull").setValue(this.plugin.settings.customCommand).onChange(async (v) => {
 					this.plugin.settings.customCommand = v;
 					await this.plugin.saveData(this.plugin.settings);
 				})
 			)
 			.addExtraButton((b) =>
-				b.setIcon("rotate-ccw").setTooltip("Restore default command").onClick(async () => {
+				b.setIcon("x").setTooltip("Clear").onClick(async () => {
 					this.plugin.settings.customCommand = DEFAULT_SETTINGS.customCommand;
 					await this.plugin.saveData(this.plugin.settings);
 					this.display();

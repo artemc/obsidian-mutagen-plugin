@@ -1,8 +1,7 @@
 // Integration test: plugin code + Obsidian stub + real mutagen.
 // Run: npm run test:integration (needs mutagen in PATH).
 import { execFileSync } from "child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "fs";
-import { tmpdir } from "os";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
 import { FileSystemAdapter, Menu, Modal, Notice } from "obsidian";
 import MutagenSyncPlugin from "../src/main";
@@ -11,7 +10,9 @@ import MutagenSyncPlugin from "../src/main";
 let windowClosed = false;
 (globalThis as any).window = { setTimeout, clearTimeout, close: () => { windowClosed = true; } };
 
-const root = mkdtempSync(join(tmpdir(), "mutagen-sync-test-"));
+// Own daemon, so the user's one is not touched. Short path: unix socket limit.
+const root = mkdtempSync("/tmp/msi-");
+process.env.MUTAGEN_DATA_DIRECTORY = join(root, "data");
 const vault = join(root, "vault");
 const remote = join(root, "remote");
 mkdirSync(join(vault, ".obsidian/plugins/mutagen-sync"), { recursive: true });
@@ -41,6 +42,7 @@ async function clickMenu(p: any): Promise<Menu> {
 }
 
 async function main() {
+	mutagen("daemon", "start");
 	let layoutReady: () => void = () => {};
 	const app = {
 		vault: { adapter: new FileSystemAdapter(vault), on: () => ({}) },
@@ -55,7 +57,7 @@ async function main() {
 	check("dot state without config", p.statusItems[0].dataset.state, "noconfig");
 
 	let menu = await clickMenu(p);
-	check("menu without config", titles(menu), "No mutagen config - click to create | Create mutagen.yml | Run: git fetch && git reset origin/main | Plugin settings…");
+	check("menu without config", titles(menu), "No mutagen config - click to create | Create mutagen.yml | Plugin settings…");
 	await menu.items.find((i) => i.title === "Create mutagen.yml")!.click!();
 	check("after Create", p.state, "stopped");
 	p.domHandlers.contextmenu({ preventDefault() {} });
@@ -63,7 +65,7 @@ async function main() {
 	check("right click when stopped: nothing", p.state, "stopped");
 
 	menu = await clickMenu(p);
-	check("menu when stopped", titles(menu), "Project not started | Details… | Start | Start in terminal | Run: git fetch && git reset origin/main | Plugin settings…");
+	check("menu when stopped", titles(menu), "Project not started | Details… | Start | Start in terminal | Plugin settings…");
 	const start = menu.items.find((i) => i.title === "Start")!;
 	await start.click!();
 	check("after Start", await waitState(p, "running"), "running");
@@ -75,12 +77,12 @@ async function main() {
 	check("still paused after more monitor updates", p.state, "paused");
 
 	menu = await clickMenu(p);
-	check("menu when paused", titles(menu), "Sync paused | vault: paused | Details… | Resume | Run: git fetch && git reset origin/main | Plugin settings…");
+	check("menu when paused", titles(menu), "Sync paused | vault: paused | Details… | Resume | Plugin settings…");
 	const resume = menu.items.find((i) => i.title === "Resume")!;
 	await resume.click!();
 	check("after Resume", await waitState(p, "running"), "running");
 	menu = await clickMenu(p);
-	check("menu when running", titles(menu), "Sync running | vault: watching | Details… | Pause | Run: git fetch && git reset origin/main | Plugin settings…");
+	check("menu when running", titles(menu), "Sync running | vault: watching | Details… | Pause | Plugin settings…");
 
 	// Right click toggles pause / resume only.
 	const rightClick = () => p.domHandlers.contextmenu({ preventDefault() {} });
@@ -141,6 +143,38 @@ async function main() {
 	menu = await clickMenu(p);
 	check("empty custom command hidden", titles(menu).includes("Run:"), false);
 
+	// Mutagen reports "watching" and no error here, but nothing is copied.
+	const config = (mode: string, beta: string) =>
+		writeFileSync(join(vault, "mutagen.yml"), `sync:\n  vault:\n    mode: "${mode}"\n    alpha: "."\n    beta: "${beta}"\n`);
+	const restart = async (mode: string, beta: string) => {
+		mutagen("project", "terminate");
+		config(mode, beta);
+		await p.refresh();
+		menu = await clickMenu(p);
+		await menu.items.find((i) => i.title === "Start")!.click!();
+	};
+	const deep = join(root, "no/such/folder");
+	await restart("two-way-safe", deep);
+	check("missing parent folder: error", await waitState(p, "error"), "error");
+	menu = await clickMenu(p);
+	check("missing parent folder: menu", titles(menu).startsWith("Sync error | vault: watching, problems: 1 | Details… | Pause"), true);
+	mkdirSync(join(root, "no/such"), { recursive: true });
+	writeFileSync(join(vault, "new.md"), "new\n");
+	check("parent folder created: running", await waitState(p, "running", 20_000), "running");
+	check("parent folder created: copied", readFileSync(join(deep, "new.md"), "utf8"), "new\n");
+
+	mutagen("project", "pause");
+	writeFileSync(join(vault, "new.md"), "vault\n");
+	writeFileSync(join(deep, "new.md"), "server\n");
+	check("paused before conflict", await waitState(p, "paused"), "paused");
+	mutagen("project", "resume");
+	check("conflict: error", await waitState(p, "error"), "error");
+	menu = await clickMenu(p);
+	check("conflict: menu", titles(menu).includes("vault: watching, conflicts: 1"), true);
+	rmSync(join(deep, "new.md"));
+	check("conflict resolved: running", await waitState(p, "running", 25_000), "running");
+	check("conflict resolved: vault copy kept", readFileSync(join(deep, "new.md"), "utf8"), "vault\n");
+
 	p.onunload();
 	check("monitor stopped", p.monitor, null);
 }
@@ -149,6 +183,7 @@ main()
 	.catch((e) => { failed++; console.error(e); })
 	.finally(() => {
 		try { mutagen("project", "terminate"); } catch {}
+		try { mutagen("daemon", "stop"); } catch {}
 		rmSync(root, { recursive: true, force: true });
 		console.log(failed ? `FAILED: ${failed}` : "ALL OK");
 		process.exit(failed ? 1 : 0);

@@ -17,7 +17,13 @@ export function stateFromSessions(sessions: SyncSession[]): ProjectState {
 	if (sessions.length === 0) return "stopped";
 	if (sessions.some((s) => s.lastError)) return "error";
 	if (sessions.every((s) => s.paused)) return "paused";
+	// Not everything is copied, although mutagen itself reports no error.
+	if (sessions.some((s) => !s.paused && (problemCount(s) || s.conflicts?.length))) return "error";
 	return "running";
+}
+
+function problemCount(s: SyncSession): number {
+	return [s.alpha, s.beta].reduce((n, e) => n + (e?.scanProblems?.length ?? 0) + (e?.transitionProblems?.length ?? 0), 0);
 }
 
 const STATUS_TEXT: Record<string, string> = {
@@ -39,6 +45,7 @@ export function sessionSummary(s: SyncSession): string {
 	const name = s.name || s.identifier.slice(0, 12);
 	const status = s.paused ? "paused" : STATUS_TEXT[s.status] ?? s.status;
 	const conflicts = s.conflicts?.length ? `, conflicts: ${s.conflicts.length}` : "";
+	const problems = problemCount(s) ? `, problems: ${problemCount(s)}` : "";
 	const error = s.lastError ? ` - error: ${s.lastError.slice(0, 80)}` : "";
-	return `${name}: ${status}${conflicts}${error}`;
+	return `${name}: ${status}${conflicts}${problems}${error}`;
 }

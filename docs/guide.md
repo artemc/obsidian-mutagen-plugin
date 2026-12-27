@@ -11,7 +11,7 @@ from **Config template** in the settings:
 ```yaml
 sync:
   defaults:
-    mode: "two-way-resolved"
+    mode: "two-way-safe"
     ignore:
       vcs: true
       paths:
@@ -22,11 +22,11 @@ sync:
 ```
 
 - `alpha` is your vault, `beta` is the folder on the server.
-- `mode` decides what happens when a file was changed on both sides. With `two-way-resolved` the version
-  from the vault replaces the one on the server. With `two-way-safe` Mutagen keeps both
-  versions where they are and reports a conflict. The dot stays green, but the menu shows how many conflicts there are,
-  and **Details…** shows more. To resolve one, copy what you need and delete the file on the side that should lose.
-  [All modes](https://mutagen.io/documentation/synchronization/)
+- `mode` decides what happens when a file was changed on both sides. With `two-way-safe` Mutagen keeps both
+  versions where they are and reports a conflict: the dot turns red, the menu shows how many conflicts there are, and
+  **Details…** shows more. To resolve one, copy what you need and delete the file on the side that should lose.
+  With `two-way-resolved` there are no conflicts: the version from the vault replaces the one on the server.
+  Plugin versions before 0.1.13 had this mode in the template. [All modes](https://mutagen.io/documentation/synchronization/)
 - `vcs: true` leaves out Git folders, `paths` leaves out the window layout of Obsidian.
   The rest of `.obsidian` is synced, with the settings of your plugins and any keys that they keep there.
 
@@ -81,22 +81,19 @@ if it is yellow, choose **Resume**.
 | Keep syncing | Nothing is paused; Mutagen goes on without Obsidian |
 
 A paused project stays paused when you open the vault again: choose **Resume**. While it is paused, do not edit
-the same note on both sides: with `two-way-resolved`, after **Resume** only the version from the vault is left.
+the same note on both sides, or you get a conflict; with `two-way-resolved` only the version from the vault is left.
 
 ## Your own command
 
-The menu has one item for a shell command of your own, *Run: ...*. It runs in the root of the vault, and a
-notice shows its output. It has two minutes and cannot ask questions.
-
-The default is `git fetch && git reset origin/main`, for a vault that is also a Git repository.
-It moves your branch to what is on the remote and leaves your files as they are, but **commits that you have not
-pushed drop out of the branch**. Set your own command in **Custom command**, or clear the field to hide the item.
+Type a shell command in **Custom command** in the settings, for example `git pull` if the vault is also a Git
+repository. The menu then has the item *Run: ...*. The command runs in the root of the vault, and a notice shows its
+output. It has two minutes and cannot ask questions. An empty field hides the item.
 
 ## Other settings
 
 | Setting | What it does |
 |---|---|
-| Mutagen path | A name or a full path. A name is looked up in `PATH`, `~/.local/bin`, `~/go/bin`, `/usr/local/bin` and `/opt/homebrew/bin` |
+| Mutagen path | A name or a full path. A name is looked up in `PATH`, `~/.local/bin`, `~/go/bin`, `/usr/local/bin`, `/opt/homebrew/bin` and `/home/linuxbrew/.linuxbrew/bin` |
 | Project file | The name of the config, `mutagen.yml` by default |
 | Watch status in background | On: the dot changes at once, through one `mutagen sync monitor` process. Off: it is updated when you open the menu, after commands and when the config changes |
 | Terminal command | The terminal for *Start in terminal*. Empty: Terminal on macOS, `x-terminal-emulator` on Linux, `cmd` on Windows. Example: `kitty sh -c {command}` |
@@ -106,10 +103,11 @@ pushed drop out of the branch**. Set your own command in **Custom command**, or 
 
 | What you see | What to do |
 |---|---|
-| mutagen not available | Check that `mutagen version` works in a terminal, then set the full path in **Mutagen path**. With Homebrew on Linux it is usually `/home/linuxbrew/.linuxbrew/bin/mutagen` |
+| mutagen not available | Check that `mutagen version` works in a terminal, then set the full path in **Mutagen path** |
 | Mutagen daemon not running | Choose **Start daemon in terminal**, or see [above](#the-mutagen-daemon) |
 | SSH seems to ask for a password | See [SSH with a password](#ssh-with-a-password) |
-| The dot is green, but nothing is copied | Choose **Details…** and look for *problems*. The usual reason: the folder above the one in `beta` does not exist on the server |
+| *problems* in the menu | Choose **Details…** to read them. If nothing is copied at all, the usual reason is that the folder above the one in `beta` does not exist on the server |
+| *conflicts* in the menu | Files were changed on both sides, see [above](#the-config) |
 | Could not open a terminal | Set **Terminal command** |
 
 For anything else turn on **Debug log**, repeat the action and look at `debug.log`.

@@ -45,15 +45,20 @@ async function main() {
 	check("no daemon: plugin did not start it", existsSync(join(root, "data", "daemon", "daemon.lock")), false);
 	await p.domHandlers.click({});
 	check("no daemon: menu", Menu.last!.items.map((i) => i.title).join(" | "),
-		"Mutagen daemon not running | Details… | Start daemon in terminal | Run: git fetch && git reset origin/main | Plugin settings…");
+		"Mutagen daemon not running | Details… | Start daemon in terminal | Plugin settings…");
 	rmSync(join(vault, "mutagen.yml.lock"));
+
+	await p.runProject("start");
+	const hint = String(Notice.all.at(-1));
+	check("no daemon: hint fits the system", process.platform === "linux"
+		? hint.includes("`mutagen daemon start` after login") && !hint.includes("register") : hint.includes("daemon register"), true);
 
 	mutagen("daemon", "start");
 	await p.refresh();
 
 	await p.domHandlers.click({});
 	const titles = Menu.last!.items.map((i) => i.title).join(" | ");
-	check("menu when stopped", titles, "Project not started | Details… | Start | Start in terminal | Run: git fetch && git reset origin/main | Plugin settings…");
+	check("menu when stopped", titles, "Project not started | Details… | Start | Start in terminal | Plugin settings…");
 
 	const t0 = Date.now();
 	await Menu.last!.items.find((i) => i.title === "Start")!.click!();

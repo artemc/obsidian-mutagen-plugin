@@ -310,7 +310,8 @@ export default class MutagenSyncPlugin extends Plugin {
 				this.logger.log("project terminate after failed start", term.ok ? "ok" : "failed");
 			}
 			const hint = daemonDown(res.stderr)
-				? "\n\nThe Mutagen daemon is not running, and the plugin does not start it. Use \"Start in terminal\" from the menu, or run `mutagen daemon register` once so it starts at login."
+				? `\n\nThe Mutagen daemon is not running, and the plugin does not start it. Use "Start in terminal" from the menu, or run ${
+					process.platform === "linux" ? "`mutagen daemon start` after login" : "`mutagen daemon register` once so it starts at login"}.`
 				: command === "start" && needsPrompt(res.stderr)
 				? "\n\nSSH seems to ask for a password. Use \"Start in terminal\" from the menu or set up an SSH key."
 				: "";

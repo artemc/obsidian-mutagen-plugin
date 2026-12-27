@@ -17,6 +17,14 @@ export interface SyncSession {
 	status: string;
 	lastError?: string;
 	conflicts?: unknown[];
+	alpha?: SyncEndpoint;
+	beta?: SyncEndpoint;
+}
+
+// Files that mutagen could not read or write; it still reports the session as watching.
+export interface SyncEndpoint {
+	scanProblems?: unknown[];
+	transitionProblems?: unknown[];
 }
 
 export interface CliResult {
@@ -34,6 +42,7 @@ function cliEnv(autostart = false): NodeJS.ProcessEnv {
 		join(homedir(), "go", "bin"),
 		"/usr/local/bin",
 		"/opt/homebrew/bin",
+		"/home/linuxbrew/.linuxbrew/bin",
 	];
 	const path = [process.env.PATH ?? "", ...extra].filter(Boolean).join(delimiter);
 	const env: NodeJS.ProcessEnv = { ...process.env, PATH: path };
